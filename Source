@@ -1,0 +1,861 @@
+print("IF YOU ARE TO USE ANY OF THIS SOURCE, PLEASE GIVE PROPER CREDITS TO skynapsia")
+print("SELF LEAKED SOURCE")
+print("SOME AI IS USED, MOSTLY HUMAN CODE. THIS CODE IS ALSO OLD AND MAY NO LONGER WORK!")
+
+local Starlight = loadstring(game:HttpGet("https://raw.nebulasoftworks.xyz/starlight"))()  
+local NebulaIcons = loadstring(game:HttpGet("https://raw.nebulasoftworks.xyz/nebula-icon-library-loader"))()
+local SD = false
+
+local AutoTank = false
+local method = nil
+local GettingEnergy = false
+local UseRemoteEvents = false
+local TweenSpeed = 0.1
+local Config = {}
+local WashCars = nil
+
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local hrp = character:WaitForChild("HumanoidRootPart")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RemoteEvent = ReplicatedStorage:WaitForChild("Remote")
+local MarketplaceService = game:GetService("MarketplaceService")
+local success, placeInfo = pcall(function() return MarketplaceService:GetProductInfo(game.PlaceId) end)
+
+local function GetIcon(Name, Source)
+    return NebulaIcons:GetIcon(Name, Source)
+end
+
+local function GetEnergy()
+    return 0--tonumber(game:GetService("Players").LocalPlayer.PlayerGui.GameUI.Stamina.Bar.Amount.Text:match("(%d+)"))
+end
+
+local function tweenInfo(style, direction, time)
+	style = style or "Sine"
+	direction = direction or "Out"
+	time = time or 1
+	return TweenInfo.new(time, Enum.EasingStyle[style], Enum.EasingDirection[direction])
+end
+
+function Tween(object, goal, callback, tweenin)
+	local tween = TweenService:Create(object, tweenin or tweenInfo(), goal)
+	tween.Completed:Connect(callback or function() end)
+	tween:Play()
+end
+
+local function Seat()
+    for i, Seats in pairs(workspace.Ceilings.Seats:GetChildren()) do
+        if humanoid.Sit ~= true and Seats:IsA("Seat") then
+            if not Seats:FindFirstChild("SeatWeld") then
+                GettingEnergy = true
+                repeat task.wait() hrp.CFrame = Seats.CFrame until humanoid.Sit == true
+                repeat task.wait(1) until GetEnergy() >= 100
+                humanoid.Sit = false
+                GettingEnergy = false
+                repeat task.wait() until humanoid.Sit == false
+                return
+            end
+        end
+    end
+end
+
+local function getClosestPump(CarsLid)
+	local closestPart = nil
+	local shortestDistance = math.huge
+
+	for _, part in ipairs(workspace.Pumps:GetChildren()) do
+		if part:IsA("Model") and part ~= CarsLid and part:FindFirstChild("Root") then
+			local distance = (part.Root.Position - CarsLid.Position).Magnitude
+			if distance < shortestDistance then
+				shortestDistance = distance
+				closestPart = part
+			end
+		end
+	end
+
+	return closestPart
+end
+
+local WayPoints1234 = Instance.new("Folder", workspace)
+WayPoints1234.Name = "WayPoints"
+
+local positions = {
+	Vector3.new(-90, 0, 29.5),
+	Vector3.new(-86, 0, 10),
+	Vector3.new(-81, 0, -7),
+}
+
+for i, pos in ipairs(positions) do
+	local wp = Instance.new("Part")
+	wp.Name = "WayPoint_" .. i
+	wp.Anchored = true
+	wp.CanCollide = false
+	wp.Transparency = 1
+	wp.Size = Vector3.new(1, 1, 1)
+	wp.Position = pos
+	wp.Parent = WayPoints1234
+end
+
+-- find dirt part
+local function SitDown()
+    for i, Seats in pairs(workspace.Ceilings.Seats:GetChildren()) do
+        if humanoid.Sit ~= true and Seats:IsA("Seat") then
+            if not Seats:FindFirstChild("SeatWeld") then
+                repeat task.wait() hrp.CFrame = Seats.CFrame until humanoid.Sit == true
+            end 
+        end
+    end
+end
+
+-- find nearest waypoint
+local function getClosestWaypoint(carModel)
+	local root = carModel:FindFirstChild("Root")
+	if not root then return nil end
+
+	local closest, dist = nil, math.huge
+	for _, wp in ipairs(WayPoints1234:GetChildren()) do
+		if wp:IsA("BasePart") then
+			local d = (root.Position - wp.Position).Magnitude
+			if d < dist then
+				dist = d
+				closest = wp
+			end
+		end
+	end
+	return closest, dist
+end
+
+--//AUTO FARM GUI\\--
+local uiElements = {
+	["ScreenGui"] = Instance.new("ScreenGui"),
+	["Frame"] = Instance.new("Frame"),
+	["TextLabel"] = Instance.new("TextLabel"),
+	["UICorner"] = Instance.new("UICorner"),
+	["TextLabel_1"] = Instance.new("TextLabel"),
+	["Ad Tokens"] = Instance.new("TextLabel"),
+	["Money Made"] = Instance.new("TextLabel"),
+	["Time Elapsed"] = Instance.new("TextLabel"),
+	["UICorner_1"] = Instance.new("UICorner"),
+	["Action"] = Instance.new("TextLabel")
+}
+
+local MoneyPath = player.PlayerGui:WaitForChild("CustomizeUI"):WaitForChild("Background"):WaitForChild("Money")
+local ATPath = game:GetService("Players").LocalPlayer.PlayerGui.AdTokenShop.ButtonHolder.CurTokens
+local CurrentAction = "nil"
+
+local function Money(text)
+	return 0--tonumber((string.gsub(text, "[^%d%.]", ""))) or 0
+end
+
+local OldMoney = Money(MoneyPath.Text)
+
+uiElements["ScreenGui"].Parent = game:GetService("CoreGui")
+uiElements["ScreenGui"].IgnoreGuiInset = true
+uiElements["ScreenGui"].Enabled = false
+
+uiElements["Frame"].Parent = uiElements["ScreenGui"]
+uiElements["Frame"].Position = UDim2.new(0.5, 0, 0.5, 0)
+uiElements["Frame"].Size = UDim2.new(1, 0, 1, 0)
+uiElements["Frame"].BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+uiElements["Frame"].AnchorPoint = Vector2.new(0.5, 0.5)
+uiElements["Frame"].BorderColor3 = Color3.fromRGB(0, 0, 0)
+uiElements["Frame"].BorderSizePixel = 0
+uiElements["Frame"].BackgroundTransparency = 0.8
+
+uiElements["TextLabel"].Parent = uiElements["Frame"]
+uiElements["TextLabel"].Position = UDim2.new(0.2567, 0, 0.0653, 0)
+uiElements["TextLabel"].Size = UDim2.new(0.5465, 0, 0.1232, 0)
+uiElements["TextLabel"].BackgroundColor3 = Color3.fromRGB(17, 17, 17)
+uiElements["TextLabel"].BorderColor3 = Color3.fromRGB(0, 0, 0)
+uiElements["TextLabel"].BorderSizePixel = 0
+uiElements["TextLabel"].Font = Enum.Font.SourceSans
+uiElements["TextLabel"].TextColor3 = Color3.fromRGB(255, 255, 255)
+uiElements["TextLabel"].TextSize = 100
+uiElements["TextLabel"].Text = "Kirb AutoFarm"
+
+uiElements["UICorner"].Parent = uiElements["TextLabel"]
+
+uiElements["TextLabel_1"].Parent = uiElements["TextLabel"]
+uiElements["TextLabel_1"].Position = UDim2.new(0.999, 0, 0.839, 0)
+uiElements["TextLabel_1"].Size = UDim2.new(0.0546, 0, 0.2898, 0)
+uiElements["TextLabel_1"].BackgroundTransparency = 1
+uiElements["TextLabel_1"].Font = Enum.Font.SourceSans
+uiElements["TextLabel_1"].TextColor3 = Color3.fromRGB(255, 255, 255)
+uiElements["TextLabel_1"].TextSize = 14
+uiElements["TextLabel_1"].Text = "V1"
+
+uiElements["Ad Tokens"].Parent = uiElements["Frame"]
+uiElements["Ad Tokens"].Position = UDim2.new(0.4156, 0, 0.4645, 0)
+uiElements["Ad Tokens"].Size = UDim2.new(0.1679, 0, 0.0708, 0)
+uiElements["Ad Tokens"].BackgroundTransparency = 1
+uiElements["Ad Tokens"].Font = Enum.Font.SourceSans
+uiElements["Ad Tokens"].TextColor3 = Color3.fromRGB(255, 255, 255)
+uiElements["Ad Tokens"].TextSize = 25
+uiElements["Ad Tokens"].Text = "AD Tokens:"
+
+uiElements["Money Made"].Parent = uiElements["Frame"]
+uiElements["Money Made"].Position = UDim2.new(0.3846, 0, 0.5625, 0)
+uiElements["Money Made"].Size = UDim2.new(0.2296, 0, 0.0811, 0)
+uiElements["Money Made"].BackgroundTransparency = 1
+uiElements["Money Made"].Font = Enum.Font.SourceSans
+uiElements["Money Made"].TextColor3 = Color3.fromRGB(255, 255, 255)
+uiElements["Money Made"].TextSize = 25
+uiElements["Money Made"].Text = "Money Made: $0.00"
+
+uiElements["Time Elapsed"].Parent = uiElements["Frame"]
+uiElements["Time Elapsed"].Position = UDim2.new(0.4156, 0, 0.2053, 0)
+uiElements["Time Elapsed"].Size = UDim2.new(0.2296, 0, 0.0405, 0)
+uiElements["Time Elapsed"].BackgroundColor3 = Color3.fromRGB(17, 17, 17)
+uiElements["Time Elapsed"].BorderColor3 = Color3.fromRGB(17, 17, 17)
+uiElements["Time Elapsed"].BorderSizePixel = 0
+uiElements["Time Elapsed"].Font = Enum.Font.SourceSans
+uiElements["Time Elapsed"].TextColor3 = Color3.fromRGB(255, 255, 255)
+uiElements["Time Elapsed"].TextSize = 20
+uiElements["Time Elapsed"].Text = "Time Elapsed:"
+
+uiElements["UICorner_1"].Parent = uiElements["Time Elapsed"]
+
+uiElements["Action"].Parent = uiElements["Frame"]
+uiElements["Action"].Position = UDim2.new(0.1947, 0, 0.7120, 0)
+uiElements["Action"].Size = UDim2.new(0.6096, 0, 0.2418, 0)
+uiElements["Action"].BackgroundTransparency = 1
+uiElements["Action"].Font = Enum.Font.SourceSans
+uiElements["Action"].TextScaled = true
+uiElements["Action"].TextColor3 = Color3.fromRGB(255, 255, 255)
+uiElements["Action"].TextSize = 1
+uiElements["Action"].Text = "Action"
+uiElements["Action"].TextWrapped = true
+
+task.spawn(function()
+	MoneyPath:GetPropertyChangedSignal("Text"):Connect(function()
+		local newMoney = Money(MoneyPath.Text)
+		print("[Kirb AutoFarm] - Money Changed to '" .. MoneyPath.Text .. "'")
+		local moneyMade = newMoney - OldMoney
+		uiElements["Money Made"].Text = "Money Made: $" .. string.format("%.2f", moneyMade)
+	end)
+
+	ATPath:GetPropertyChangedSignal("Text"):Connect(function()
+		print("[Kirb AutoFarm] - Ad Tokens changed to " .. ATPath.Text)
+		uiElements["Ad Tokens"].Text = "Ad Tokens: " .. ATPath.Text
+	end)
+
+	uiElements["Ad Tokens"].Text = "Ad Tokens: " .. ATPath.Text
+
+    --Action Text--
+    while task.wait(1) do
+        uiElements["Action"].Text = CurrentAction
+    end
+
+end)
+
+task.spawn(function()
+	local startTime = os.time()
+	while true do
+		local elapsed = os.time() - startTime
+		local hours = math.floor(elapsed / 3600)
+		local minutes = math.floor((elapsed % 3600) / 60)
+
+		local timeText = "Time Elapsed: "
+		if hours > 0 then
+			timeText = timeText .. hours .. "h "
+		end
+		timeText = timeText .. minutes .. "m"
+
+		uiElements["Time Elapsed"].Text = timeText
+		task.wait(60 - (os.time() % 60))
+	end
+end)
+
+--//Main Gui\\--
+local Window = Starlight:CreateWindow({
+    Name = "Kirb Developer Build",
+    Subtitle = placeInfo.Name,
+    Icon = GetIcon("fuel", "Lucide"),
+
+    LoadingSettings = {
+        Title = "My Script Hub",
+        Subtitle = "by You",
+    },
+
+    ConfigurationSettings = { -- Not Implemented Yet
+        FolderName = "MyScript"
+    },
+})
+
+Window:CreateHomeTab({
+    -- Logic is done this way to not immediately rule out unknown executors.
+    -- For example, if Delta is confirmed to break with your script, it can go in Unsupported.
+    -- If users use Trigon but you don't have it/unsure whether it works, it can be left out and marked as a maybe
+
+    SupportedExecutors = {}, 
+    UnsupportedExecutors = {},
+
+    DiscordInvite = "mUmvd2A5ek", -- The Discord Invite Link. Do Not Include discord.gg/ | Only Include the code.
+    Backdrop = nil, -- A Custom Image to use for the backdrop. Set to 0 to use the Game's Thumbnail. Defaults To A Roblox Void. Set to a blank image to not use.  
+
+    IconStyle = 1, -- 1 for solid, 2 for outline
+
+    Changelog = {
+        -- Pass Tables For Each Update
+        
+        {
+            Title = "Release!",
+            Date = "17/10/25",
+            Description = "Release features",
+        },
+        
+        {
+            Title = "Added CarWash AutoFarm",
+            Date = "26/10/25",
+            Description = "Also Added Seat Method!",
+        },
+    }
+})
+
+local MainTabSection = Window:CreateTabSection("Main")
+
+local MainTab = MainTabSection:CreateTab({
+    Name = "Main",
+    Icon = GetIcon("house", "Phosphor"),
+    Columns = 2,
+}, "MainTab")
+
+local MiscTab = MainTabSection:CreateTab({
+    Name = "Misc",
+    Icon = GetIcon("pencil-ruler", "Lucide"),
+    Columns = 2,
+}, "yesyes")
+
+local VisualsTab = MainTabSection:CreateTab({
+    Name = "Visuals",
+    Icon = NebulaIcons:GetIcon('view', 'Lucide'),
+    Columns = 2,
+}, "5424242342ewfsdgfdfgdfg")
+
+local PlayerTab = MainTabSection:CreateTab({
+    Name = "Player",
+    Icon = GetIcon("user", "Lucide"),
+    Columns = 2,
+}, "PlyrTab")
+
+local AutoFarmsGroupBox = MainTab:CreateGroupbox({
+    Name = "Vehicle AutoFarms",
+    Column = 1,
+    Icon = GetIcon("car", "Lucide"),
+}, "AutoGroupBox")
+
+local EnviormentGB = VisualsTab:CreateGroupbox({
+    Name = "Enviorment",
+    Column = 1,
+    Icon = GetIcon("earth", "Lucide")
+}, "INDcvbtrhrtEX")
+
+local CarWashGB = MainTab:CreateGroupbox({
+    Name = "CarWash",
+    Column = 2,
+}, "gerdthrtd5jrt")
+
+local MiscGroupBox = MiscTab:CreateGroupbox({
+    Name = "Misc",
+    Column = 1,
+}, "yeye")
+
+--//Toggles\\--
+local AutoFuelTanks = AutoFarmsGroupBox:CreateToggle({
+    Name = "Auto Fuel Cars",
+    CurrentValue = false,
+    Style = 2,
+    Callback = function(Value)
+        AutoTank = Value
+    end,
+}, "AutoFuel")
+
+local MethodLabel = MiscGroupBox:CreateLabel({
+    Name = "Select AutoFarm Method!"
+}, "IN4234dsarfwDEX")
+
+local MethodDropDown = MethodLabel:AddDropdown({
+    Options = {"Walk to", "Tween", "Seat"},
+    CurrentOptions = {"Seat"},
+    Callback = function(Option67)
+        method = Option67[1]
+    end,
+}, "Methods")
+
+local MiscThingDivider = MiscGroupBox:CreateDivider()
+
+local DeviceSpooferLable = MiscGroupBox:CreateLabel({
+    Name = "Spoof Device?",
+    Tootip = "Displays your device to other players in the server! (idk if this is server side or not)"
+}, "OUBGiooubv")
+
+local DeviceSpooferDropDown = DeviceSpooferLable:AddDropdown({
+    Options = {"Pc", "Mobile"},
+    CurrentOptions = {"Pc"},
+    Placeholder = "None Selected",
+    Callback = function(Option)
+        game:GetService("ReplicatedStorage").Remote:FireServer("PlayersPlatform", Option)
+    end,
+}, "FWSEGWE3214")
+
+local ConfigLabel = AutoFarmsGroupBox:CreateLabel({
+    Name = "Set Your Config!"
+}, "ConfigLabel")
+
+local ConfigDropDown = ConfigLabel:AddDropdown({
+    Options = {"Disable Collisions", "Run", "Get Energy", "Anti Seat"},
+    CurrentOptions = {"config"},
+    MultipleOptions = true,
+    Callback = function(Options)
+        local converted = {}
+        for _, option in ipairs(Options) do
+            converted[option] = true
+        end
+        Config = converted
+    end,
+}, "ConfigDropdown")
+
+local RemoteEventToggle = AutoFarmsGroupBox:CreateToggle({
+    Name = "Use Remote Events",
+    CurrentValue = false,
+    Style = 2,
+    Tooltip = "if enabled then it uses remote events (Dont have to be focused in the game) and when disabled it does keypresses and have to be focused in game",
+    Callback = function(Value)
+        UseRemoteEvents = Value
+    end,
+}, "gerh45hjrtfhrtuyhrthjr")
+
+local TweenSpeedSlider = AutoFarmsGroupBox:CreateSlider({
+    Name = "Tween Speed",
+    Icon = NebulaIcons:GetIcon('chart-no-axes-column-increasing', 'Lucide'),
+    Range = {0,10},
+    Increment = 1,
+    Suffix = "S",
+    Callback = function(Value)
+        TweenSpeed = Value
+    end,
+}, "wgwgwgwgwedsfgfdvcg")
+
+
+local WashCarsToggle = CarWashGB:CreateToggle({
+    Name = "Wash Cars",
+    CurrentValue = false,
+    Style = 2,
+    Callback = function(Value)
+        WashCars = Value
+    end,
+}, "rgrtdghrtd")
+
+--//VISUAL STUFF\\--
+local MapMaterial = nil
+local MapMaterialValue = nil
+
+local function ChangeMapMaterial()
+    if MapMaterial then
+        if MapMaterialValue == true then
+            for i,v in pairs(workspace:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.Material = MapMaterial
+                end 
+            end 
+        end 
+    end 
+end
+local MapMaterialToggle = EnviormentGB:CreateToggle({
+    Name = "Change Map Material",
+    CurrentValue = false,
+    Style = 2,
+    Callback = function(Value)
+        MapMaterialValue = Value
+        ChangeMapMaterial()
+    end,
+}, "sppsapdfwpegpweblehhpspspsd")
+
+local MaterialDropDown = MapMaterialToggle:AddDropdown({
+    Options = {"ForceField", "Neon", "Plastic"},
+    CurrentOptions = {"None"},
+    Placeholder = "None Selected",
+    Callback = function(Options)
+        MapMaterial = Options[1]
+        ChangeMapMaterial()
+    end,
+}, "defgdfgdfhrtjhrt56y4355")
+
+--//Player Stuff\\--
+
+--WalkSpeed--
+local LPGroupBox = PlayerTab:CreateGroupbox({
+    Name = "Local Player",
+    Column = 1,
+}, "LPGroupBox")
+
+local WalkSpeedSlider = LPGroupBox:CreateSlider({
+    Name = "WalkSpeed",
+    Icon = GetIcon('bar-chart', 'Lucide'),
+    Range = {16,100},
+    Increment = 1,
+    Callback = function(Value)
+        player.Character.Humanoid.WalkSpeed = Value
+    end,
+}, "WS Slider")
+
+--JumpPower--
+local WalkSpeedSlider = LPGroupBox:CreateSlider({
+    Name = "Jump Power",
+    Icon = GetIcon('bar-chart', 'Lucide'),
+    Range = {40,100},
+    Increment = 1,
+    Callback = function(Value)
+        player.Character.Humanoid.JumpPower = Value
+    end,
+}, "WS Slider")
+
+--//Misc Tab\\--
+
+
+
+
+
+--//Misc Loop\\--
+task.spawn(function()
+    while task.wait(5) and SD ~= true do
+        if AutoTank == true then
+            if Config["Anti Seat"] and GettingEnergy == false then
+                humanoid.Sit = false
+            end
+            pcall(function()
+                if workspace.Debris:FindFirstChild("Pillars") then
+                    workspace.Debris.Pillars.CanCollide = false
+                end
+
+                if workspace.Roof_Ext:FindFirstChild("Pillars") then
+                    workspace.Roof_Ext.Pillars.CanCollide = false
+                end
+            end)
+            if Config["Run"] and AutoTank == true then
+                game:GetService("ReplicatedStorage").Remote:FireServer("Sprinting", true)
+            end
+            if Config["Disable Collisions"] then
+                for i, pumps in pairs(workspace.Pumps:GetDescendants()) do
+                    task.wait()
+                    if pumps:IsA("BasePart") then
+                        pumps.CanCollide = false
+                    end
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while task.wait(1) and SD ~= true do
+        pcall(function()
+            if method == "Walk to" and AutoTank == true then
+                for _, car in pairs(workspace:GetChildren()) do
+                    local lid = car:FindFirstChild("Lid")
+                    if lid then
+                        if lid:FindFirstChild("Refuel") then 
+                            lid.Refuel.RequiresLineOfSight = false
+                            lid.Refuel.HoldDuration = 0
+                            lid.Refuel.KeyboardKeyCode = Enum.KeyCode.P
+                            humanoid:MoveTo(lid.Refuel.Parent.Position)
+                            CurrentAction = "Moving to Refuel " .. car.Name
+
+                            if Config["Disable Collisions"] then
+                                print("Disabling Collisions")
+                                for i, CarCollision in pairs(car:GetChildren()) do
+                                    if CarCollision:IsA("BasePart") then
+                                        CarCollision.CanCollide = false
+                                    end
+                                end
+                            end
+
+                            if Config["Get Energy"] then
+                                if GetEnergy() <= 10 then
+                                    local OPos = hrp.CFrame
+                                    CurrentAction = "Getting Energy" .. GetEnergy()
+                                    Seat()
+                                    hrp.CFrame = OPos
+                                end
+                            end
+
+                            repeat task.wait(0.1)
+                                print((hrp.Position - lid.Refuel.Parent.Position).Magnitude)
+                            until (hrp.Position - lid.Refuel.Parent.Position).Magnitude < 2
+                            CurrentAction = "Refueling" .. car.Name
+                            if UseRemoteEvents == true then
+                                print("Code For Remote Event!")
+                                local remote123 = game:GetService("ReplicatedStorage"):WaitForChild("Remote")
+                                --local car123 = lid.Parent -- example car model
+                                --local pump123 = workspace.Pumps.Pump1 -- example pump
+                                print(lid.Parent, lid:GetFullName(),getClosestPump(lid):GetFullName())
+
+                                remote123:FireServer("FuelCustomer", lid.Parent, getClosestPump(lid))
+                            else
+                                keypress(0x50)
+                                task.wait(lid.Refuel.HoldDuration + 1)
+                                keyrelease(0x50)
+                            end
+                            CurrentAction = "Finished Refueling!"
+                        elseif lid:FindFirstChild("FinishFuel") then
+                            lid.FinishFuel.RequiresLineOfSight = false
+                            lid.FinishFuel.HoldDuration = 0
+                            lid.FinishFuel.KeyboardKeyCode = Enum.KeyCode.P
+                            humanoid:MoveTo(lid.FinishFuel.Parent.Position)
+                            CurrentAction = "Moving to Finish Fueling" .. car.Name
+
+                            if Config["Disable Collisions"] then
+                                print("Disabling Collisions")
+                                for i, CarCollision in pairs(car:GetChildren()) do
+                                    if CarCollision:IsA("BasePart") then
+                                        CarCollision.CanCollide = false
+                                    end
+                                end
+                            end
+                            
+                            if Config["Get Energy"] then
+                                if GetEnergy() <= 10 then
+                                    local OPos = hrp.CFrame
+                                    CurrentAction = "Getting Energy!"
+                                    Seat()
+                                    hrp.CFrame = OPos
+                                end
+                            end
+
+                            repeat task.wait(0.1)
+                                print((hrp.Position - lid.FinishFuel.Parent.Position).Magnitude)
+                            until (hrp.Position - lid.FinishFuel.Parent.Position).Magnitude < 2
+                            if UseRemoteEvents == true then
+                                print("Code For Remote Event!")
+                                local remote123 = game:GetService("ReplicatedStorage"):WaitForChild("Remote")
+                                --local car123 = lid.Parent -- example car model
+                                --local pump123 = workspace.Pumps.Pump1 -- example pump
+                                print(lid.Parent, lid:GetFullName(),getClosestPump(lid):GetFullName())
+
+                                remote123:FireServer("FinishFuel", lid.Parent, getClosestPump(lid))
+                            else
+                                keypress(0x50)
+								task.wait(target.HoldDuration + 0.1)
+								keyrelease(0x50)
+                            end
+                            CurrentAction = "Finished refueling!"
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+--//Tween\\--
+task.spawn(function()
+	while task.wait(1) and SD ~= true do
+		pcall(function()
+			if method == "Tween" and AutoTank == true then
+				for _, car in pairs(workspace:GetChildren()) do
+					local lid = car:FindFirstChild("Lid")
+					if lid then
+						local target = lid:FindFirstChild("Refuel") or lid:FindFirstChild("FinishFuel")
+						if target then
+							target.RequiresLineOfSight = false
+							target.HoldDuration = 0
+                            target.KeyboardKeyCode = Enum.KeyCode.P
+
+							if Config["Disable Collisions"] then
+								print("Disabling Collisions")
+								for _, part in ipairs(car:GetDescendants()) do
+									if part:IsA("BasePart") then
+										part.CanCollide = false
+									end
+								end
+							end
+
+							if Config["Get Energy"] then
+								if GetEnergy() <= 10 then
+									local OPos = hrp.CFrame
+									Seat()
+									hrp.CFrame = OPos
+								end
+							end
+							Tween(hrp, {CFrame = CFrame.new(target.Parent.Position)}, function()
+								print("Tweened to car:", target.Name)
+
+                                if UseRemoteEvents == true then
+
+                                    print("Code For Remote Event!")
+                                    local remote123 = game:GetService("ReplicatedStorage"):WaitForChild("Remote")
+                                    --local car123 = lid.Parent -- example car model
+                                    --local pump123 = workspace.Pumps.Pump1 -- example pump
+                                    print(lid.Parent, lid:GetFullName(),getClosestPump(lid):GetFullName())
+                                    if lid:FindFirstChild("Refuel") then
+                                        remote123:FireServer("FuelCustomer", lid.Parent, getClosestPump(lid))
+                                    else
+                                        remote123:FireServer("FinishFuel", lid.Parent, getClosestPump(lid))
+                                    end
+                                else
+                                    keypress(0x50)
+								    task.wait(target.HoldDuration + 0.1)
+								    keyrelease(0x50)
+                                end
+							end, tweenInfo("Sine", "Out", TweenSpeed))
+							
+							repeat task.wait(0.1)
+								print((hrp.Position - target.Parent.Position).Magnitude)
+							until (hrp.Position - target.Parent.Position).Magnitude < 2
+						end
+					end
+				end
+			end
+            if method == "Tween" and WashCars == true then
+                for _, car in ipairs(workspace:GetChildren()) do
+                    if not car:IsA("Model") then break end
+
+                    local root = car:FindFirstChild("Root")
+                    if not root then break end
+
+                    local dirt = nil
+                    for _, d in pairs(car:GetDescendants()) do
+                        if d:IsA("BasePart") and (d.Name == "Dirt_Left" or d.Name == "Dirt_Right" or d.Name == "Dirt_Back") then
+                            dirt = d
+                            break
+                        end
+                    end
+
+                    if root and dirt then
+                        local waypoint, dist = getClosestWaypoint(car)
+                        if waypoint and dist <= 5 then
+                            print("Washing", car.Name, dirt.Name, "at", waypoint.Name)
+
+                            local CarWashThingy
+                            if waypoint.Name == "WayPoint_1" then
+                                CarWashThingy = workspace.CarWash.Wash_1
+                            elseif waypoint.Name == "WayPoint_2" then
+                                CarWashThingy = workspace.CarWash.Wash_2
+                            elseif waypoint.Name == "WayPoint_3" then
+                                CarWashThingy = workspace.CarWash.Wash_3
+                            end
+
+                            if CarWashThingy then
+                                local target = car.Root
+                                Tween(hrp, {CFrame = CFrame.new(target.Parent.Position)}, function()
+                                    print("Tweened to car:", target.Name)
+                                    repeat task.wait(0.1) until (hrp.Position - target.Parent.Position).Magnitude < 2
+                                    if UseRemoteEvents == true then
+                                        print("Code For Remote Event!")
+                                        local remote123 = game:GetService("ReplicatedStorage"):WaitForChild("Remote")
+                                        --local car123 = lid.Parent -- example car model
+                                        --local pump123 = workspace.Pumps.Pump1 -- example pump
+                                        remote123:FireServer("Wash", car, CarWashThingy, dirt)
+                                    else
+                                        keypress(0x50)
+                                        task.wait(target.HoldDuration + 0.1)
+                                        keyrelease(0x50)
+                                    end
+							    end, tweenInfo("Sine", "Out", TweenSpeed))
+                                dirt.Name = "Done Already Twin [Kirb]"
+                            end
+                        end
+                    end
+                end
+            end
+		end)
+	end
+end)
+
+task.spawn(function()
+    while task.wait(1) do
+        if SD == true then break end
+        pcall(function()
+            if method == "Seat" and AutoTank == true then
+                for _, car in pairs(workspace:GetChildren()) do
+                    local lid = car:FindFirstChild("Lid")
+                    if lid then
+                        if lid:FindFirstChild("Refuel") then
+                            local remote123 = game:GetService("ReplicatedStorage"):WaitForChild("Remote")
+                            remote123:FireServer("FuelCustomer", lid.Parent, getClosestPump(lid))
+                        elseif lid:FindFirstChild("FinishFuel") then
+                            local remote123 = game:GetService("ReplicatedStorage"):WaitForChild("Remote")
+                            remote123:FireServer("FinishFuel", lid.Parent, getClosestPump(lid))
+                        end 
+                    end 
+                end 
+            end 
+        end)
+    end 
+end)
+    
+---//CARWASH SHITE\\--
+task.spawn(function()
+	while task.wait(1) do
+        if SD == true then return end
+        pcall(function()
+            if WashCars == true and method == "Seat" then
+                if humanoid.sit == false then
+                    SitDown()
+                end
+                --print("satting down")
+                for _, car in ipairs(workspace:GetChildren()) do
+                    if not car:IsA("Model") then break end
+
+                    local root = car:FindFirstChild("Root")
+                    if not root then break end
+
+                    local dirt = nil
+                    for _, d in pairs(car:GetDescendants()) do
+                        if d:IsA("BasePart") and (d.Name == "Dirt_Left" or d.Name == "Dirt_Right" or d.Name == "Dirt_Back") then
+                            dirt = d
+                            break
+                        end
+                    end
+
+                    if root and dirt then
+                        local waypoint, dist = getClosestWaypoint(car)
+                        if waypoint and dist <= 5 then
+                            print("Washing", car.Name, dirt.Name, "at", waypoint.Name)
+
+                            local CarWashThingy
+                            if waypoint.Name == "WayPoint_1" then
+                                CarWashThingy = workspace.CarWash.Wash_1
+                            elseif waypoint.Name == "WayPoint_2" then
+                                CarWashThingy = workspace.CarWash.Wash_2
+                            elseif waypoint.Name == "WayPoint_3" then
+                                CarWashThingy = workspace.CarWash.Wash_3
+                            end
+
+                            if CarWashThingy then
+                                RemoteEvent:FireServer("Wash", car, CarWashThingy, dirt)
+                                dirt.Name = "Done Already Twin [Kirb]"
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+
+--//REMOTE EVENT
+
+Starlight:OnDestroy(function()
+    print("Self Destructed >:(")
+    SD = true
+end)
+
+
+
+game.Players.LocalPlayer.Character.Humanoid.WalkSpeed = 16
+game.Players.LocalPlayer.Character.Humanoid.JumpPower = 50
+
+--[[
+-- This script was generated by Hydroxide's RemoteSpy: https://github.com/Upbolt/Hydroxide
+
+local ohString1 = "PlayersPlatform"
+local ohString2 = "Mobile"
+
+game:GetService("ReplicatedStorage").Remote:FireServer(ohString1, ohString2)
+]]
+
+-- workspace.BrokenCarParts
